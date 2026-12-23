@@ -1,5 +1,541 @@
 # Passio SDK Release Notes
 
+## V3.4.0
+
+### Added Features
+
+- **Minimum iOS version: 15.0.** Apps targeting iOS 13 or 14 must raise their deployment target before upgrading to SDK 3.4.0.
+- Added five AI meal-plan generators (fast, macro-tuned, budget, athletic, and family) with asynchronous execution, progress tracking, cancellable polling, shopping lists, and optional PDFs.
+- Added seven AI kitchen and nutrition tools: pantry-based recipe generation, dish recreation, recipe makeovers, ingredient substitutions, menu coaching, food-condition checks, and daily food reviews.
+- Added GI Coach for general food and nutrition information for people taking GLP-1 medications, with support for questions, food logs, barcodes, and meal photos.
+- Added glycemic index and glycemic load estimation, generic food ratings, and shopping-list humanization.
+- Added structured ingredient and meal extraction from text, grouped meal extraction from photos, and ingredient-to-food database matching.
+- Added a single-question Nutrition Advisor and support for invoking custom Easy AI tools.
+- Added affiliate shopping links to convert recipes and meal-plan shopping lists into shoppable grocery carts.
+- Added feedback on AI results, including opt-in automatic click feedback, persistent queuing, batching, and retry support.
+- Added response metadata and structured errors, including request IDs, HTTP status, model information, token usage, and deprecation notices.
+- Added configurable default AI models and per-request model overrides and additional query parameters.
+- Added typed food search filters, additional data-source options, food tag and data-quality concern catalogs, personalized nutrition profiles, and optional product and brand image URLs.
+- Deprecated the original meal-plan generation and preview methods in favor of the new typed meal-plan generator.
+- Deprecated the raw JSON search configuration method in favor of the typed search-filter configuration.
+- The new meal-plan generators, GI Coach, and AI feedback require a unified Nutrition AI key.
+
+### UI/UX Improvements
+
+- Added full food display names to search results and fetched food items, plus explicit short names to search results, without changing the existing name fields or requiring extra food-detail requests.
+
+### Localization Updates
+
+- Improved food-name fallback behavior when localized display names or short names are missing or blank.
+
+### Bug Fixes
+
+- Improved camera capture stability when starting and stopping scanning, switching preview views, and recovering from backgrounding or camera interruptions.
+- Fixed authentication and request routing for development environments and custom proxies, including barcode lookups.
+- Improved camera focus, zoom, and torch handling to avoid applying queued changes to an inactive capture session.
+
+## V3.3.0
+
+- Updated version to match other platform releases.
+
+## V3.2.13
+
+- Fixed a bug with image compression that was causing incorrect results in some cases.
+
+## V3.2.12
+
+- Added mealName and componentName to PassioAdvisorFoodInfo.
+
+## V3.2.11
+
+- Added updateSearchConfiguration
+```swift
+/// Use this method to set the `Passio-Search-Config` header to customize search.
+/// Controls search behavior, data sources, and filtering options. All search and food endpoints support this header.
+///
+/// - Parameters:
+///   - config: A JSON string that contains the config data.
+///
+/// ### Filter Configuration
+/// **Region Filters** - Control geographic filtering and boosting:
+/// - Accepts a map/object with region codes as keys and priorities (1-10) as values.
+/// - Priority 1 = HIGHEST preference, Priority 10 = LOWEST preference.
+/// - Valid codes: ISO2 codes (`us`, `gb`, `jp`), BCP47 codes (`en-US`, `en-GB`, `ja-JP`), or language codes (`en`, `ja`, `es`).
+/// - Example: `{"regionFilters": {"us": 1, "gb": 3, "ja": 1}}`
+/// - When `strictRegionMode = true`: Only shows items from specified regions (branded items only, generic items always included).
+/// - When `strictRegionMode = false`: Boosts matching regions in results.
+///
+/// **Source Filters** - Strict filtering by data source:
+/// - Accepts an array of source names.
+/// - Valid sources: `fdc`, `firebase`, `legacy`, `openfood`, `passio`, `passio-foodai`.
+/// - Example: `{"sourceFilters": ["fdc", "passio"]}`
+/// - Always uses strict filtering (removes items not from specified sources).
+///
+/// **Type Filters** - Filter by item category:
+/// - Accepts an array of item types.
+/// - Valid types: `generic`, `branded`, `recipe`.
+/// - Example: `{"typeFilters": ["branded", "generic"]}`
+/// - Always uses strict filtering (removes items not of specified types).
+///
+/// **Strict Region Mode** - Control generic item handling:
+/// - `true` = Removes ALL items without country data (strict regional search).
+/// - `false` = Keeps items without country data (default, recommended).
+/// - `null` or omitted = Uses global default configuration.
+///
+/// ### Data Source Configuration
+/// **Data Source Configs** - Control which data sources to query:
+/// - `passio` - Main Passio database (included: 100 results, max: 1000).
+/// - `edamam_ingredients` - Edamam ingredient database (included: 10, max: 50).
+/// - `edamam_recipes` - Edamam recipe database (included: 0, max: 25).
+///
+/// ### Concern Flags
+/// **Ignore With Concern Flags** - Filter out items with specific data quality concerns:
+/// - Accepts an array of concern flag IDs (see `/napi/food/concernCodes` for full list).
+/// - Common codes:
+///   - `1002` - Missing essential nutrients (calories/macros).
+///   - `1100` - Invalid serving size.
+///   - `1205` - Excessive sodium content.
+///   - `1211` - Sum of nutrients exceeded 100g.
+///   - `1300` - Missing ingredients list (branded items).
+/// - Example: `{"ignoreWithConcernFlags": [1002, 1100, 1211]}`
+///
+/// ### Complete Example
+/// ```json
+/// {
+///   "dataSourceConfigs": [
+///     {"name": "passio", "requestResultCount": 100},
+///     {"name": "edamam_ingredients", "requestResultCount": 10}
+///   ],
+///   "regionFilters": {"us": 1, "gb": 3},
+///   "typeFilters": ["branded"],
+///   "sourceFilters": ["fdc", "passio"],
+///   "strictRegionMode": false,
+///   "ignoreWithConcernFlags": [1002, 1100]
+/// }
+/// ```
+///
+/// Notes:
+/// - Filters are applied AFTER search results are retrieved.
+/// - Caching is disabled when filters are active to ensure fresh results.
+/// - Generic items (USDA reference foods) are automatically exempted from region filtering by default.
+/// - Filtering reduces token costs by returning fewer results.
+public func updateSearchConfiguration(config: String?) {
+    coreSDK.updateSearchConfiguration(config: config)
+}
+```
+
+- Added updateProductLocalization
+```swift
+/// Use this method to set the `Passio-Product-Localization` header.
+/// Controls the language/region for product search results. Used to localize product names, descriptions,
+/// and leverage region-specific semantic search tools.
+///
+/// - Parameters:
+///   - localizationCode: Accepts BCP47 language tags or ISO 639-1 language codes (e.g., `"en"` for English, `"fr"` for French, `"de"` for German).
+/// - Returns: A Boolean value indicating whether the localization setting was applied successfully.
+///
+/// ### Format
+/// Accepts BCP47 language tags or ISO 639-1 language codes:
+/// - `en-US` - English (United States)
+/// - `en-GB` - English (United Kingdom)
+/// - `ja-JP` - Japanese (Japan)
+/// - `es-MX` - Spanish (Mexico)
+/// - `fr-FR` - French (France)
+/// - `de-DE` - German (Germany)
+/// Or just language codes: `en`, `ja`, `es`, `fr`, `de`.
+///
+/// ### What It Does
+/// - **Regional Semantic Search**: If a region-specific semantic search tool exists (e.g., `semantic_search_ja-jp`), it will be used automatically.
+/// - **Translation**: Response will be translated to the target language if different from source.
+/// - **Regional Preferences**: Results may be optimized for the specified region.
+///
+/// ### Example
+/// ```swift
+/// setProductLocalizationHeader(localizationCode: "en-US")
+/// ```
+@discardableResult
+public func updateProductLocalization(localizationCode: String?) -> Bool {
+    coreSDK.updateProductLocalization(localizationCode: localizationCode)
+}
+```
+
+## V3.2.10
+
+- Added localization headers to all endpoints
+- Fixed a bug where foodName was not localized
+
+## V3.2.9
+### New APIs:
+
+- Added fetchNutrientJSON
+```swift
+/// Lookup fetchFoodItem from RefCode
+/// - Parameters:
+///   - refCode: Pass refCode as a String
+///   - completion: JSON string containing all the nutrients
+public func fetchNutrientJSON(refCode: String, completion: @escaping (String?) -> Void) {
+    coreSDK.fetchNutrientJSON(refCode: refCode) { (nutrients) in
+        completion(nutrients)
+    }
+}
+```
+
+## V3.2.8
+
+- Fixed incorrect packaging of v3.2.7, identical to v3.2.7 otherwise.
+
+## V3.2.7
+### New APIs:
+
+- Added startBarcodeScanning
+```swift
+/// Use this function to detect barcodes by pointing the camera at a barcode
+/// - Parameters:
+///   - recognitionDelegate: ``BarcodeRecognitionDelegate``, Add self to implement the BarcodeRecognitionDelegate
+///   - completion: If success, it will return array of `BarcodeCandidate` objects
+public func startBarcodeScanning(recognitionDelegate: BarcodeRecognitionDelegate,
+                                 completion: @escaping (Bool) -> Void) {
+    coreSDK.startBarcodeScanning(recognitionDelegate: recognitionDelegate,
+                                 completion: completion)
+}
+```
+
+- Added stopBarcodeScanning
+```swift
+/// Use this function to stop barcode detection.
+public func stopBarcodeScanning() {
+    coreSDK.stopFoodDetection()
+}
+```
+
+### Removed APIs:
+
+- `startFoodDetection`
+- `stopFoodDetection`
+
+## V3.2.6
+### New APIs:
+
+- Added hierarchy grouping for voice results
+```swift
+/// This method groups a list of `PassioFoodItem` into recipes
+    /// - Parameters:
+    ///   - text: Text for recognizing food logging actions
+    ///   - completion: ``PassioRecognitionResult`` with array of ``PassioRecognitionItem``
+    public func recognizeSpeechRemoteWithGrouping(text: String,
+                                                  completion: @escaping (Result<PassioRecognitionResult, Error>) -> Void) {
+        coreSDK.recognizeSpeechRemoteWithGrouping(text: text,
+                                                  completion: completion)
+    }
+```
+
+- Added hierarchy grouping for image results
+```swift
+// This method groups a list of `PassioFoodItem` into recipes
+    /// - Parameters:
+    ///   - image: UIImage for recognizing Food, Barcodes or Nutrition Facts
+    ///   - resolution: Image resoultion for detection. Default Image resoultion is 512, see ``PassioImageResolution`` for more options.
+    ///   - completion: ``PassioRecognitionResult`` with array of ``PassioRecognitionItem``
+    public func recognizeImageRemoteWithGrouping(image: UIImage,
+                                                 resolution: PassioImageResolution = .res_512,
+                                                 message: String? = nil,
+                                                 completion: @escaping (Result<PassioRecognitionResult, Error>) -> Void) {
+        coreSDK.recognizeImageRemoteWithGrouping(image: image,
+                                                 resolution: resolution,
+                                                 message: message,
+                                                 completion: completion)
+    }
+```
+
+- Added generateMealPlan API
+```swift
+/// Generates a meal plan for the user based on the provided input
+    /// - Parameters:
+    ///   - request: The food item or ingredient list to generate a meal plan for
+    ///   - completion: ``PassioGeneratedMealPlan``
+    public func generateMealPlan(request: String,
+                                 completion: @escaping (Result<PassioGeneratedMealPlan, Error>) -> Void) {
+        coreSDK.generateMealPlan(request: request,
+                                 completion: completion)
+    }
+```
+
+- Added generateMealPlanPreview API
+```swift
+/// Generates a meal plan preview for the user based on the provided input
+    /// - Parameters:
+    ///   - request: The food item or ingredient list to generate a meal plan preview for
+    ///   - completion: ``PassioGeneratedMealPlan``
+    public func generateMealPlanPreview(request: String,
+                                        completion: @escaping (Result<PassioGeneratedMealPlan, Error>) -> Void) {
+        coreSDK.generateMealPlanPreview(request: request,
+                                        completion: completion)
+    }
+```
+
+### Removed APIs:
+
+- `detectFoodWithText`
+- `startNutritionFactsDetection`
+
+### Enhancements:
+
+- `recognizeImageRemote` is able to also recognize barcode images, which means, this is a broader API which handles more cases
+
+## V3.2.5
+### What's new:
+
+- Add concerns to `PassioFoodMetadata`
+- Refactor `fetchFoodItemForDataInfo` method
+
+### Deprecated APIs:
+
+- `startFoodDetection`
+- `stopFoodDetection`
+- `detectFoodWithText`
+- `startNutritionFactsDetection`
+
+## V3.2.4
+### What's new:
+
+- Fixed issue: `fetchFoodItemForDataInfo` returning incorrect weight
+- Added two properties inside `PassioConfiguration` to offer a layer of security, where clients can authenticate the SDK license and fetch the token on their backend.
+
+```swift
+/// Set the base URL of the target proxy endpoint
+public var proxyUrl: String?
+/// Set the needed headers to all of the requests
+public var proxyHeaders: [String: String]?
+```
+
+## V3.2.3
+### Updated APIs:
+
+- Renamed `semanticSearchForFood` to `searchForFoodSemantic`
+- Renamed `fetchNextPredictedIngredients` to `predictNextIngredients`
+
+## V3.2.2
+### New APIs:
+
+- Added semantic search API
+```swift
+/// Semantic search for food will return a list of alternate search and search result
+    /// - Parameters:
+    ///   - byText: User typed text
+    ///   - completion: ``SearchResponse``, which containts list of alternate search and its results
+    public func semanticSearchForFood(searchTerm: String,
+                                      completion: @escaping (PassioNutritionAISDK.SearchResponse?) -> Void)
+
+```
+
+- Added fetch next predicted ingredients API
+```swift
+/// Returns possible ingredients for a given food item
+    /// - Parameters:
+    ///   - ingredients: List of food ingredients name
+    ///   - completion: ``PassioPredictedIngredients``, PassioPredictedIngredients responds with a success or error response. If the response is successful, you will receive an array of ``PassioAdvisorFoodInfo`` ingredients showing what might be contained in the given food.
+    public func fetchNextPredictedIngredients(ingredients: [String], 
+                                              completion: @escaping PassioNutritionAISDK.PassioPredictedIngredients)
+
+```
+
+### Updated APIs:
+
+- Change fetchTagsFor API to accept the refCode
+```swift
+/// Fetch the tags from the ref code
+    /// - Parameters:
+    ///   - refCode: Reference code of food item
+    ///   - completion: Tag as a list of strings
+```
+
+- Change fetchInflammatoryEffectData API to accept the refCode
+```swift
+/// Fetch the list of nutrients with their inflammatory score
+    /// - Parameters:
+    ///   - refCode: Reference code of food item
+    ///   - completion: List of `InflammatoryEffectData` objects
+```
+
+## V3.2.1
+### New APIs:
+
+- Added report food API
+```swift
+/**
+     Use this method to report incorrect food item
+     
+     - Parameters:
+        - refCode: Reference code of food item
+        - productCode: Product code
+        - notes: Note if any (optional)
+        - completion: You will receive ``PassioResult`` in completion.
+     
+     - Precondition: Either `refCode` or `productCode` must be present
+     - Returns: It returns ``PassioResult`` that can be either an `errorMessage` or the `boolean` noting the success of the operation.
+     public func reportFoodItem(refCode: String = "", 
+                                productCode: String = "", 
+                                notes: [String]? = nil, 
+                                completion: @escaping PassioNutritionAISDK.PassioResult)
+
+*/
+```
+
+- Submit User Created Food
+```swift
+/// Use this method to submit User Created Food. The method will return `true` if the uploading of user food is successfull.
+    /// - Parameters:
+    ///   - item: Pass ``PassioFoodItem`` to sumbit it to Passio
+    ///   - completion: You will receive ``PassioResult`` in completion.
+    public func submitUserCreatedFood(item: PassioNutritionAISDK.PassioFoodItem,
+                                      completion: @escaping PassioNutritionAISDK.PassioResult)
+
+```
+
+## V3.2.0
+### New APIs:
+
+- Added remote recognition of nutrition facts
+```swift
+/// Use this method for scanning nutrients from Packaged Product. This method returns ``PassioFoodItem``.
+    /// - Parameters:
+    ///   - image: Image for detecting nutrients
+    ///   - resolution: Image resoultion for detection. Default Image resoultion is `512`, see ``PassioImageResolution`` for more options.
+    ///   - completion: If the response is successful, you will receive ``PassioFoodItem`` or else you will receive nil value.
+    public func recognizeNutritionFactsRemote(image: UIImage,
+                                              resolution: PassioImageResolution = .res_512,
+                                              completion: @escaping (PassioFoodItem?) -> Void)
+```
+
+- Added support for localization
+```swift
+/// Use this method to retrieve localized food data. The method will return `true` if the language setting is applied successfully.
+    /// - Parameters:
+    ///   - languageCode: A two-character string representing the ISO 639-1 language code (e.g., 'en' for English, 'fr' for French, 'de' for German).
+    public func updateLanguage(languageCode: String) -> Bool
+```
+
+### Updated APIs.
+
+- Added `remoteOnly` property in `PassioConfiguration` struct
+```swift
+/// If you set this option to true, the SDK will not download the ML models and Visual and Packaged food detection won't work, only Barcode and NutritionFacts will work.
+    public var remoteOnly = false
+```
+
+- Added barcode and nutrition facts scanning to the recognizeImageRemote function.
+```swift
+/// Use this method to retrieve ``PassioAdvisorFoodInfo`` by providing an image. You can provide any image, including those of regular food, barcodes, or nutrition facts printed on a product, to obtain the corresponding ``PassioAdvisorFoodInfo``
+    /// - Parameters:
+    ///   - image: UIImage for recognizing Food, Barcodes or Nutrition Facts
+    ///   - resolution: Image resoultion for detection. Default Image resoultion is 512, see ``PassioImageResolution`` for more options.
+    ///   - completion: Returns Array of ``PassioAdvisorFoodInfo`` if any or empty array if unable to recognize food in image
+    public func recognizeImageRemote(image: UIImage,
+                                     resolution: PassioImageResolution = .res_512,
+                                     message: String? = nil,
+                                     completion: @escaping ([PassioAdvisorFoodInfo]) -> Void)
+```
+
+- Added new tags property in PassioFoodDataInfo
+```swift
+public let tags: [String]?
+```
+
+- Added new Vitamin A RAE with μ unit in PassioNutrients struct
+```swift
+public func vitaminA_RAE() ->  Measurement<UnitMass>?
+```
+
+- Added new apiName property in PassioTokenBudget struct
+```swift
+public let apiName: String
+```
+
+## V3.1.4
+
+### New APIs.
+- Added Token Usage API to track token usage.
+```swift
+/// Delegate to track account usage updates. Used to monitor total monthly
+/// tokens, used tokens and how many tokens the last request used.
+public weak var accountDelegate: PassioAccountDelegate?
+
+/// Implement to receive account usage updates. Used to monitor total monthly
+/// tokens, used tokens and how many tokens the last request used.
+public protocol PassioAccountDelegate: AnyObject {
+    func tokenBudgetUpdated(tokenBudget: PassioTokenBudget)
+}
+
+public struct PassioTokenBudget: Codable {
+    public let budgetCap: Int
+    public let periodUsage: Int
+    public let requestUsage: Int
+    public var usedPercent: Float { get }
+    public func toString() -> String
+    public func debugPrint()
+}
+```
+
+- Added Flashlight API to turn Flashlight on/off.
+```swift
+/// Use this method to turn Flashlight on/off.
+/// - Parameters:
+///   - enabled: Pass true to turn flashlight on or pass false to turn in off.
+///   - torchLevel: Sets the illumination level when in Flashlight mode. This value must be a floating-point number between 0.0 and 1.0.
+public func enableFlashlight(enabled: Bool, level torchLevel: Float)
+```
+
+## V3.1.3
+- Added missing suggarAdded nutrient in the `PassioNutrients`
+
+## V3.1.1
+
+### New APIs.
+- Added `fetchHiddenIngredients`, `fetchVisualAlternatives` and `fetchPossibleIngredients` APIs.
+
+```swift  
+    /// Returns hidden ingredients for a given food item
+    /// - Parameters:
+    ///   - foodName: Food name to search for
+    ///   - completion: NutritionAdvisor responds with a success or error response. If the response is successful, you will receive an array of ``PassioAdvisorFoodInfo`` hidden ingredients found in the searched for food item.
+    public func fetchHiddenIngredients(
+        foodName: String,
+        completion: @escaping NutritionAdvisorIngredientsResponse
+    )
+```
+```swift 
+    /// Returns visual alternatives for a given food item
+    /// - Parameters:
+    ///   - foodName: Food name to search for
+    ///   - completion: NutritionAdvisor responds with a success or error response. If the response is successful, you will receive an array of ``PassioAdvisorFoodInfo`` visual alternatives for the searched for food item.
+    public func fetchVisualAlternatives(
+        foodName: String,
+        completion: @escaping NutritionAdvisorIngredientsResponse
+    )
+```
+```swift 
+    /// Returns possible ingredients for a given food item
+    /// - Parameters:
+    ///   - foodName: Food name to search for
+    ///   - completion: NutritionAdvisor responds with a success or error response. If the response is successful, you will receive an array of ``PassioAdvisorFoodInfo`` ingredients showing what might be contained in the given food.
+    public func fetchPossibleIngredients(
+        foodName: String,
+        completion: @escaping NutritionAdvisorIngredientsResponse
+    )
+```
+
+### Updated APIs.
+- Added new `PassioImageResolution` parameter to `recognizeImageRemote` API.
+
+```Swift
+public func recognizeImageRemote(
+    image: UIImage,
+    resolution: PassioImageResolution = .res_512,
+    message: String? = nil,
+    completion: @escaping ([PassioAdvisorFoodInfo]) -> Void
+)
+```
+
 ## V3.1.0
 * Added Nutrition Advsior API
 ```swift
